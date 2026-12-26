@@ -8,9 +8,6 @@
  * @author aisya
  */
 import controller.pemasukanController;
-import model.Database;
-import model.PemasukanDAO;
-import model.PemasukanRepository;
 import view.pemasukanView;
 
 import javax.swing.SwingUtilities;
@@ -18,17 +15,9 @@ import javax.swing.SwingUtilities;
 public class main {
 
     public static void main(String[] args) {
-
         SwingUtilities.invokeLater(() -> {
-
             pemasukanView view = new pemasukanView();
-
-            Database database = new Database();
-
-            PemasukanRepository repository = new PemasukanDAO(database);
-
-            new pemasukanController(view, repository);
-
+            new pemasukanController(view);
             view.setVisible(true);
         });
     }

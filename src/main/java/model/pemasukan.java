@@ -16,6 +16,9 @@ public class Pemasukan {
     private int harga;
     private String metodePembayaran;
 
+    public Pemasukan() {
+    }
+
     public Pemasukan(String namaBarang, int jumlah, int harga, String metodePembayaran) {
         this.namaBarang = namaBarang;
         this.jumlah = jumlah;
@@ -35,19 +38,39 @@ public class Pemasukan {
         return idPemasukan;
     }
 
+    public void setIdPemasukan(int idPemasukan) {
+        this.idPemasukan = idPemasukan;
+    }
+
     public String getNamaBarang() {
         return namaBarang;
+    }
+
+    public void setNamaBarang(String namaBarang) {
+        this.namaBarang = namaBarang;
     }
 
     public int getJumlah() {
         return jumlah;
     }
 
+    public void setJumlah(int jumlah) {
+        this.jumlah = jumlah;
+    }
+
     public int getHarga() {
         return harga;
     }
 
+    public void setHarga(int harga) {
+        this.harga = harga;
+    }
+
     public String getMetodePembayaran() {
         return metodePembayaran;
+    }
+
+    public void setMetodePembayaran(String metodePembayaran) {
+        this.metodePembayaran = metodePembayaran;
     }
 }

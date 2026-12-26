@@ -4,13 +4,18 @@
  */
 package controller;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import model.Pemasukan;
-import model.PemasukanRepository;
 import view.pemasukanView;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import java.sql.SQLException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.List;
 
 /**
  *
@@ -18,15 +23,16 @@ import java.sql.SQLException;
  */
 public class pemasukanController {
 
+    private static final String BASE_URL = "http://localhost:8080/api/pemasukan";
+
     private final pemasukanView view;
-    private final PemasukanRepository repository;
+    private final HttpClient httpClient;
+    private final ObjectMapper objectMapper;
 
-    public pemasukanController(
-            pemasukanView view,
-            PemasukanRepository repository) {
-
+    public pemasukanController(pemasukanView view) {
         this.view = view;
-        this.repository = repository;
+        this.httpClient = HttpClient.newHttpClient();
+        this.objectMapper = new ObjectMapper();
 
         loadTable();
 
@@ -35,30 +41,14 @@ public class pemasukanController {
     }
 
     private void simpanPemasukan() {
-
         try {
-            String namaBarang
-                    = view.getTextNamaBarang().getText().trim();
+            String namaBarang = view.getTextNamaBarang().getText().trim();
+            String jumlahText = view.getTextJumlah().getText().trim();
+            String hargaText = view.getTextHarga().getText().trim();
+            String metodePembayaran = view.getTextMetodePembayaran().getText().trim();
 
-            String jumlahText
-                    = view.getTextJumlah().getText().trim();
-
-            String hargaText
-                    = view.getTextHarga().getText().trim();
-
-            String metodePembayaran
-                    = view.getTextMetodePembayaran().getText().trim();
-
-            // Validasi input kosong
-            if (namaBarang.isEmpty()
-                    || jumlahText.isEmpty()
-                    || hargaText.isEmpty()
-                    || metodePembayaran.isEmpty()) {
-
-                JOptionPane.showMessageDialog(
-                        view,
-                        "Semua data harus diisi!"
-                );
+            if (namaBarang.isEmpty() || jumlahText.isEmpty() || hargaText.isEmpty() || metodePembayaran.isEmpty()) {
+                JOptionPane.showMessageDialog(view, "Semua data harus diisi!");
                 return;
             }
 
@@ -66,61 +56,46 @@ public class pemasukanController {
             int harga = Integer.parseInt(hargaText);
 
             if (jumlah <= 0 || harga < 0) {
-
-                JOptionPane.showMessageDialog(
-                        view,
-                        "Jumlah harus lebih dari 0 "
-                        + "dan harga tidak boleh negatif!"
-                );
+                JOptionPane.showMessageDialog(view, "Jumlah harus lebih dari 0 dan harga tidak boleh negatif!");
                 return;
             }
 
-            // Membuat objek Pemasukan
-            Pemasukan pemasukan = new Pemasukan(
-                    namaBarang,
-                    jumlah,
-                    harga,
-                    metodePembayaran
-            );
+            Pemasukan pemasukan = new Pemasukan(namaBarang, jumlah, harga, metodePembayaran);
+            String jsonBody = objectMapper.writeValueAsString(pemasukan);
 
-            // Menyimpan melalui Repository
-            boolean berhasil = repository.save(pemasukan);
-            if (berhasil) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(BASE_URL))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(jsonBody))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() == 201 || response.statusCode() == 200) {
                 JOptionPane.showMessageDialog(view, "Data pemasukan berhasil disimpan!");
-
                 kosongkanForm();
                 loadTable();
-
             } else {
-                JOptionPane.showMessageDialog(view, "Data pemasukan gagal disimpan!");
+                JOptionPane.showMessageDialog(view, "Data pemasukan gagal disimpan! (Status: " + response.statusCode() + ")");
             }
 
         } catch (NumberFormatException e) {
-
             JOptionPane.showMessageDialog(view, "Jumlah dan harga harus berupa angka!");
-
-        } catch (SQLException e) {
-
-            JOptionPane.showMessageDialog(view, "Kesalahan database: " + e.getMessage());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(view, "Gagal terhubung ke server Backend: " + e.getMessage());
         }
     }
 
     private void hapusPemasukan() {
-
         int selectedRow = view.getTable().getSelectedRow();
 
         if (selectedRow == -1) {
-
             JOptionPane.showMessageDialog(view, "Pilih data yang ingin dihapus!");
             return;
         }
 
         int modelRow = view.getTable().convertRowIndexToModel(selectedRow);
-
-        int idPemasukan = Integer.parseInt(
-                view.getTableModel()
-                        .getValueAt(modelRow, 0).toString()
-        );
+        int idPemasukan = Integer.parseInt(view.getTableModel().getValueAt(modelRow, 0).toString());
 
         int konfirmasi = JOptionPane.showConfirmDialog(
                 view,
@@ -134,23 +109,22 @@ public class pemasukanController {
         }
 
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(BASE_URL + "/" + idPemasukan))
+                    .DELETE()
+                    .build();
 
-            boolean berhasil = repository.delete(idPemasukan);
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
-            if (berhasil) {
-
+            if (response.statusCode() == 204 || response.statusCode() == 200) {
                 JOptionPane.showMessageDialog(view, "Data pemasukan berhasil dihapus!");
-
                 loadTable();
-
             } else {
-
                 JOptionPane.showMessageDialog(view, "Data gagal dihapus atau tidak ditemukan!");
             }
 
-        } catch (SQLException e) {
-
-            JOptionPane.showMessageDialog(view, "Kesalahan database: " + e.getMessage());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(view, "Gagal terhubung ke server Backend: " + e.getMessage());
         }
     }
 
@@ -159,19 +133,35 @@ public class pemasukanController {
         tableModel.setRowCount(0);
 
         try {
-            for (Pemasukan p : repository.getAll()) {
-                tableModel.addRow(new Object[]{
-                    p.getIdPemasukan(),
-                    p.getNamaBarang(),
-                    p.getJumlah(),
-                    p.getHarga(),
-                    p.getMetodePembayaran()
-                });
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(BASE_URL))
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+            if (response.statusCode() == 200) {
+                List<Pemasukan> daftarPemasukan = objectMapper.readValue(
+                        response.body(),
+                        new TypeReference<List<Pemasukan>>() {
+                }
+                );
+
+                for (Pemasukan p : daftarPemasukan) {
+                    tableModel.addRow(new Object[]{
+                        p.getIdPemasukan(),
+                        p.getNamaBarang(),
+                        p.getJumlah(),
+                        p.getHarga(),
+                        p.getMetodePembayaran()
+                    });
+                }
+            } else {
+                JOptionPane.showMessageDialog(view, "Gagal memuat data! (Status: " + response.statusCode() + ")");
             }
 
-        } catch (SQLException e) {
-
-            JOptionPane.showMessageDialog(view, "Gagal memuat data: " + e.getMessage());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(view, "Gagal terhubung ke server Backend: " + e.getMessage());
         }
     }
 
